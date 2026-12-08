@@ -1,0 +1,610 @@
+=================================================================
+             eBPF SOC INVESTIGATION REPORT
+=================================================================
+Report generated: 2026-12-05T09:04:02.302442-05:00
+Total alerts: 28
+HIGH severity: 3
+MEDIUM severity: 25
+
+ALERT DISTRIBUTION
+-----------------------------------------------------------------
+SOC-001: 2
+SOC-002: 21
+SOC-003: 1
+SOC-004: 2
+SOC-005: 2
+
+DETAILED ALERT INVESTIGATION
+=================================================================
+
+ALERT #1
+-----------------------------------------------------------------
+Alert ID: SOC-005
+Title: Suspicious execution from temporary directory
+Severity: MEDIUM
+Description: A process was executed from a temporary directory. This can be suspicious but may also be legitimate.
+Event timestamp: 2026-12-05T06:49:46.304134383Z
+Hostname: kali
+Process ID: 22415
+User ID: 1000
+Executable: /tmp/ebpf-soc-test/id-test
+Arguments: Not available
+Parent process: /usr/bin/zsh
+MITRE ATT&CK: Unmapped - Context-dependent execution from temporary directory
+Detection time: 2026-12-05T06:59:27.357121+00:00
+
+Investigation recommendations:
+  - Verify the executable's origin and integrity.
+  - Inspect file ownership and permissions.
+  - Investigate whether temporary-directory execution was legitimate.
+
+ALERT #2
+-----------------------------------------------------------------
+Alert ID: SOC-005
+Title: Suspicious execution from temporary directory
+Severity: MEDIUM
+Description: A process was executed from a temporary directory. This can be suspicious but may also be legitimate.
+Event timestamp: 2026-12-05T06:50:43.763612260Z
+Hostname: kali
+Process ID: 22879
+User ID: 1000
+Executable: /tmp/ebpf-soc-test/id-test
+Arguments: Not available
+Parent process: /usr/bin/zsh
+MITRE ATT&CK: Unmapped - Context-dependent execution from temporary directory
+Detection time: 2026-12-05T06:59:27.369095+00:00
+
+Investigation recommendations:
+  - Verify the executable's origin and integrity.
+  - Inspect file ownership and permissions.
+  - Investigate whether temporary-directory execution was legitimate.
+
+ALERT #3
+-----------------------------------------------------------------
+Alert ID: SOC-002
+Title: Shell command execution detected
+Severity: MEDIUM
+Description: A shell was executed with the -c option to run a command string.
+Event timestamp: 2026-12-05T06:52:30.786785795Z
+Hostname: kali
+Process ID: 23763
+User ID: 1000
+Executable: /usr/bin/bash
+Arguments: -c "echo SOC002_TEST"
+Parent process: /usr/bin/zsh
+MITRE ATT&CK: T1059.004 - Unix Shell
+Detection time: 2026-12-05T06:59:27.390621+00:00
+
+Investigation recommendations:
+  - Review the executed shell command.
+  - Inspect the parent process and command context.
+  - Determine whether the execution was expected.
+
+ALERT #4
+-----------------------------------------------------------------
+Alert ID: SOC-001
+Title: World-writable permission change
+Severity: HIGH
+Description: A chmod command appears to grant broad write permissions.
+Event timestamp: 2026-12-05T06:56:06.089569977Z
+Hostname: kali
+Process ID: 25605
+User ID: 1000
+Executable: /usr/bin/chmod
+Arguments: 777 /tmp/ebpf-soc-test/demo.txt
+Parent process: /usr/bin/zsh
+MITRE ATT&CK: T1222.002 - Linux and Mac File and Directory Permissions Modification
+Detection time: 2026-12-05T06:59:27.433974+00:00
+
+Investigation recommendations:
+  - Verify whether the permission change was authorized.
+  - Inspect the affected file permissions.
+  - Restore secure permissions if unauthorized.
+
+ALERT #5
+-----------------------------------------------------------------
+Alert ID: SOC-003
+Title: Sensitive file reference in command
+Severity: HIGH
+Description: A process command line references a sensitive system file or directory. This does not prove the file was opened.
+Event timestamp: 2026-12-05T06:56:13.305353416Z
+Hostname: kali
+Process ID: 25664
+User ID: 1000
+Executable: /usr/bin/cat
+Arguments: /etc/shadow
+Parent process: /usr/bin/zsh
+MITRE ATT&CK: T1003 - OS Credential Dumping
+Detection time: 2026-12-05T06:59:27.435531+00:00
+
+Investigation recommendations:
+  - Verify whether the sensitive path was accessed.
+  - Review file access and authentication logs.
+  - Investigate possible credential exposure.
+
+ALERT #6
+-----------------------------------------------------------------
+Alert ID: SOC-004
+Title: Network reconnaissance tool executed
+Severity: MEDIUM
+Description: A known network scanning or reconnaissance tool was executed. Tool execution alone does not prove a scan occurred.
+Event timestamp: 2026-12-05T06:56:25.648715465Z
+Hostname: kali
+Process ID: 25764
+User ID: 1000
+Executable: /usr/bin/nmap
+Arguments: sh /usr/bin/nmap --version
+Parent process: /usr/bin/zsh
+MITRE ATT&CK: T1046 - Network Service Discovery
+Detection time: 2026-12-05T06:59:27.440110+00:00
+
+Investigation recommendations:
+  - Verify whether network discovery was authorized.
+  - Review the command arguments and network activity.
+  - Identify the target systems if a scan occurred.
+
+ALERT #7
+-----------------------------------------------------------------
+Alert ID: SOC-004
+Title: Network reconnaissance tool executed
+Severity: MEDIUM
+Description: A known network scanning or reconnaissance tool was executed. Tool execution alone does not prove a scan occurred.
+Event timestamp: 2026-12-05T06:56:25.673882396Z
+Hostname: kali
+Process ID: 25764
+User ID: 1000
+Executable: /usr/lib/nmap/nmap
+Arguments: --privileged --version
+Parent process: /usr/bin/sh
+MITRE ATT&CK: T1046 - Network Service Discovery
+Detection time: 2026-12-05T06:59:27.440194+00:00
+
+Investigation recommendations:
+  - Verify whether network discovery was authorized.
+  - Review the command arguments and network activity.
+  - Identify the target systems if a scan occurred.
+
+ALERT #8
+-----------------------------------------------------------------
+Alert ID: SOC-002
+Title: Shell command execution detected
+Severity: MEDIUM
+Description: A shell was executed with the -c option to run a command string.
+Event timestamp: 2026-12-05T07:03:52.279849781Z
+Hostname: kali
+Process ID: 29451
+User ID: 1000
+Executable: /usr/bin/bash
+Arguments: -c "echo DEDUP_TEST"
+Parent process: /usr/bin/zsh
+MITRE ATT&CK: T1059.004 - Unix Shell
+Detection time: 2026-12-05T07:04:05.057700+00:00
+
+Investigation recommendations:
+  - Review the executed shell command.
+  - Inspect the parent process and command context.
+  - Determine whether the execution was expected.
+
+ALERT #9
+-----------------------------------------------------------------
+Alert ID: SOC-002
+Title: Shell command execution detected
+Severity: MEDIUM
+Description: A shell was executed with the -c option to run a command string.
+Event timestamp: 2026-12-05T13:02:01.298309548Z
+Hostname: kali
+Process ID: 55104
+User ID: Not available
+Executable: /bin/sh
+Arguments: -c "test -x /usr/sbin/anacron || { cd / && run-parts --report /etc/cron.daily; }"
+Parent process: /usr/sbin/cron
+MITRE ATT&CK: T1059.004 - Unix Shell
+Detection time: 2026-12-05T13:07:22.582466+00:00
+
+Investigation recommendations:
+  - Review the executed shell command.
+  - Inspect the parent process and command context.
+  - Determine whether the execution was expected.
+
+ALERT #10
+-----------------------------------------------------------------
+Alert ID: SOC-002
+Title: Shell command execution detected
+Severity: MEDIUM
+Description: A shell was executed with the -c option to run a command string.
+Event timestamp: 2026-12-05T13:02:13.960264606Z
+Hostname: kali
+Process ID: 55223
+User ID: 1000
+Executable: /bin/sh
+Arguments: -c -- "xrandr -s 0"
+Parent process: /usr/bin/xautoresize
+MITRE ATT&CK: T1059.004 - Unix Shell
+Detection time: 2026-12-05T13:07:22.585624+00:00
+
+Investigation recommendations:
+  - Review the executed shell command.
+  - Inspect the parent process and command context.
+  - Determine whether the execution was expected.
+
+ALERT #11
+-----------------------------------------------------------------
+Alert ID: SOC-002
+Title: Shell command execution detected
+Severity: MEDIUM
+Description: A shell was executed with the -c option to run a command string.
+Event timestamp: 2026-12-05T13:02:14.576270246Z
+Hostname: kali
+Process ID: 55243
+User ID: 1000
+Executable: /bin/sh
+Arguments: -c -- "xrandr -s 0"
+Parent process: /usr/bin/xautoresize
+MITRE ATT&CK: T1059.004 - Unix Shell
+Detection time: 2026-12-05T13:07:22.586034+00:00
+
+Investigation recommendations:
+  - Review the executed shell command.
+  - Inspect the parent process and command context.
+  - Determine whether the execution was expected.
+
+ALERT #12
+-----------------------------------------------------------------
+Alert ID: SOC-002
+Title: Shell command execution detected
+Severity: MEDIUM
+Description: A shell was executed with the -c option to run a command string.
+Event timestamp: 2026-12-05T13:04:09.859032744Z
+Hostname: kali
+Process ID: 675
+User ID: 106
+Executable: /usr/bin/sh
+Arguments: -c "[ -z "$(gpgconf --list-options gpg-agent | awk -F: '/^enable-ssh-support:/{print$10}')" ] || systemctl --user set-environment "$@"" - SSH_AUTH_SOCK=/run/user/106/gnupg/S.gpg-agent.ssh
+Parent process: /proc/self/fd/9
+MITRE ATT&CK: T1059.004 - Unix Shell
+Detection time: 2026-12-05T13:07:22.594687+00:00
+
+Investigation recommendations:
+  - Review the executed shell command.
+  - Inspect the parent process and command context.
+  - Determine whether the execution was expected.
+
+ALERT #13
+-----------------------------------------------------------------
+Alert ID: SOC-002
+Title: Shell command execution detected
+Severity: MEDIUM
+Description: A shell was executed with the -c option to run a command string.
+Event timestamp: 2026-12-05T13:04:15.561324243Z
+Hostname: kali
+Process ID: 855
+User ID: 1000
+Executable: /usr/bin/sh
+Arguments: -c "[ -z "$(gpgconf --list-options gpg-agent | awk -F: '/^enable-ssh-support:/{print$10}')" ] || systemctl --user set-environment "$@"" - SSH_AUTH_SOCK=/run/user/1000/gnupg/S.gpg-agent.ssh
+Parent process: /proc/self/fd/9
+MITRE ATT&CK: T1059.004 - Unix Shell
+Detection time: 2026-12-05T13:07:22.597752+00:00
+
+Investigation recommendations:
+  - Review the executed shell command.
+  - Inspect the parent process and command context.
+  - Determine whether the execution was expected.
+
+ALERT #14
+-----------------------------------------------------------------
+Alert ID: SOC-002
+Title: Shell command execution detected
+Severity: MEDIUM
+Description: A shell was executed with the -c option to run a command string.
+Event timestamp: 2026-12-05T13:04:15.748608730Z
+Hostname: kali
+Process ID: 907
+User ID: 1000
+Executable: /bin/sh
+Arguments: -c -- "/usr/bin/cpp -P  -DHOST=kali -DSERVERHOST=kali -DSRVR_kali -DDISPLAY_NUM=0 -DCLIENTHOST=kali -DCLNT_kali -DVERSION=11 -DREVISION=0 -DVENDOR="The X.Org Foundation" -DVNDR_The_X_Org_Foundation -DRELEASE=12101022 -DNUM_SCREENS=1 -DEXT_DRI2 -DEXT_XFree86_DGA -DEXT_XFree86_VidModeExtension -DEXT_GLX -DEXT_XVideo -DEXT_X_Resource -DEXT_Present -DEXT_DPMS -DEXT_RECORD -DEXT_DOUBLE_BUFFER -DEXT_MIT_SCREEN_SAVER -DEXT_DAMAGE -DEXT_Composite -DEXT_XINERAMA -DEXT_RANDR -DEXT_RENDER -DEXT_XFIXES -DEXT_SECURITY -DEXT_XC_MISC -DEXT_XKEYBOARD -DEXT_SYNC -DEXT_BIG_REQUESTS -DEXT_XTEST -DEXT_XInputExtension -DEXT_MIT_SHM -DEXT_SHAPE -DEXT_Generic_Event_Extension -DSCREEN_NUM=0 -DWIDTH=1920 -DHEIGHT=922 -DX_RESOLUTION=3780 -DY_RESOLUTION=3794 -DPLANES=24 -DBITS_PER_RGB=8 -DCLASS="TrueColor" -DCLASS_TrueColor=33 -DCOLOR -DCLASS_TrueColor_24=33 -DCLASS_DirectColor_24=34 -DCLASS_TrueColor_32=117 /etc/X11/Xresources/x11-common"
+Parent process: /usr/bin/xrdb
+MITRE ATT&CK: T1059.004 - Unix Shell
+Detection time: 2026-12-05T13:07:22.598877+00:00
+
+Investigation recommendations:
+  - Review the executed shell command.
+  - Inspect the parent process and command context.
+  - Determine whether the execution was expected.
+
+ALERT #15
+-----------------------------------------------------------------
+Alert ID: SOC-002
+Title: Shell command execution detected
+Severity: MEDIUM
+Description: A shell was executed with the -c option to run a command string.
+Event timestamp: 2026-12-05T13:04:16.069619524Z
+Hostname: kali
+Process ID: 1000
+User ID: 1000
+Executable: /bin/sh
+Arguments: -c -- "/usr/bin/cpp -P  -DHOST=kali -DSERVERHOST=kali -DSRVR_kali -DDISPLAY_NUM=0 -DCLIENTHOST=kali -DCLNT_kali -DVERSION=11 -DREVISION=0 -DVENDOR="The X.Org Foundation" -DVNDR_The_X_Org_Foundation -DRELEASE=12101022 -DNUM_SCREENS=1 -DEXT_DRI2 -DEXT_XFree86_DGA -DEXT_XFree86_VidModeExtension -DEXT_GLX -DEXT_XVideo -DEXT_X_Resource -DEXT_Present -DEXT_DPMS -DEXT_RECORD -DEXT_DOUBLE_BUFFER -DEXT_MIT_SCREEN_SAVER -DEXT_DAMAGE -DEXT_Composite -DEXT_XINERAMA -DEXT_RANDR -DEXT_RENDER -DEXT_XFIXES -DEXT_SECURITY -DEXT_XC_MISC -DEXT_XKEYBOARD -DEXT_SYNC -DEXT_BIG_REQUESTS -DEXT_XTEST -DEXT_XInputExtension -DEXT_MIT_SHM -DEXT_SHAPE -DEXT_Generic_Event_Extension -DSCREEN_NUM=0 -DWIDTH=1920 -DHEIGHT=922 -DX_RESOLUTION=3780 -DY_RESOLUTION=3794 -DPLANES=24 -DBITS_PER_RGB=8 -DCLASS="TrueColor" -DCLASS_TrueColor=33 -DCOLOR -DCLASS_TrueColor_24=33 -DCLASS_DirectColor_24=34 -DCLASS_TrueColor_32=117 "
+Parent process: /usr/bin/xrdb
+MITRE ATT&CK: T1059.004 - Unix Shell
+Detection time: 2026-12-05T13:07:22.601709+00:00
+
+Investigation recommendations:
+  - Review the executed shell command.
+  - Inspect the parent process and command context.
+  - Determine whether the execution was expected.
+
+ALERT #16
+-----------------------------------------------------------------
+Alert ID: SOC-002
+Title: Shell command execution detected
+Severity: MEDIUM
+Description: A shell was executed with the -c option to run a command string.
+Event timestamp: 2026-12-05T13:04:16.252234061Z
+Hostname: kali
+Process ID: 1029
+User ID: 1000
+Executable: /bin/sh
+Arguments: -c -- "/usr/bin/iceauth source /tmp/.xfsm-ICE-SWC0Z3"
+Parent process: /usr/bin/xfce4-session
+MITRE ATT&CK: T1059.004 - Unix Shell
+Detection time: 2026-12-05T13:07:22.602972+00:00
+
+Investigation recommendations:
+  - Review the executed shell command.
+  - Inspect the parent process and command context.
+  - Determine whether the execution was expected.
+
+ALERT #17
+-----------------------------------------------------------------
+Alert ID: SOC-002
+Title: Shell command execution detected
+Severity: MEDIUM
+Description: A shell was executed with the -c option to run a command string.
+Event timestamp: 2026-12-05T13:04:18.985257046Z
+Hostname: kali
+Process ID: 1420
+User ID: 1000
+Executable: /bin/sh
+Arguments: -c "cp -rT --update=none /etc/skel/ ~"
+Parent process: /usr/bin/xfce4-session
+MITRE ATT&CK: T1059.004 - Unix Shell
+Detection time: 2026-12-05T13:07:22.608757+00:00
+
+Investigation recommendations:
+  - Review the executed shell command.
+  - Inspect the parent process and command context.
+  - Determine whether the execution was expected.
+
+ALERT #18
+-----------------------------------------------------------------
+Alert ID: SOC-002
+Title: Shell command execution detected
+Severity: MEDIUM
+Description: A shell was executed with the -c option to run a command string.
+Event timestamp: 2026-12-05T13:04:19.159302613Z
+Hostname: kali
+Process ID: 1451
+User ID: 1000
+Executable: /usr/bin/sh
+Arguments: -c "systemctl --user start xfce4-notifyd.service 2>/dev/null || exec /usr/lib/x86_64-linux-gnu/xfce4/notifyd/xfce4-notifyd"
+Parent process: /usr/bin/xfce4-session
+MITRE ATT&CK: T1059.004 - Unix Shell
+Detection time: 2026-12-05T13:07:22.609229+00:00
+
+Investigation recommendations:
+  - Review the executed shell command.
+  - Inspect the parent process and command context.
+  - Determine whether the execution was expected.
+
+ALERT #19
+-----------------------------------------------------------------
+Alert ID: SOC-002
+Title: Shell command execution detected
+Severity: MEDIUM
+Description: A shell was executed with the -c option to run a command string.
+Event timestamp: 2026-12-05T13:04:25.450167635Z
+Hostname: kali
+Process ID: 1866
+User ID: 106
+Executable: /usr/bin/sh
+Arguments: -c "[ -z "$(gpgconf --list-options gpg-agent | awk -F: '/^enable-ssh-support:/{print$10}')" ] || systemctl --user unset-environment SSH_AUTH_SOCK"
+Parent process: /proc/self/fd/9
+MITRE ATT&CK: T1059.004 - Unix Shell
+Detection time: 2026-12-05T13:07:22.613966+00:00
+
+Investigation recommendations:
+  - Review the executed shell command.
+  - Inspect the parent process and command context.
+  - Determine whether the execution was expected.
+
+ALERT #20
+-----------------------------------------------------------------
+Alert ID: SOC-002
+Title: Shell command execution detected
+Severity: MEDIUM
+Description: A shell was executed with the -c option to run a command string.
+Event timestamp: 2026-12-05T13:04:32.926705146Z
+Hostname: kali
+Process ID: 1945
+User ID: 1000
+Executable: /bin/sh
+Arguments: -c -- "xrandr -s 0"
+Parent process: /usr/bin/xautoresize
+MITRE ATT&CK: T1059.004 - Unix Shell
+Detection time: 2026-12-05T13:07:22.615985+00:00
+
+Investigation recommendations:
+  - Review the executed shell command.
+  - Inspect the parent process and command context.
+  - Determine whether the execution was expected.
+
+ALERT #21
+-----------------------------------------------------------------
+Alert ID: SOC-002
+Title: Shell command execution detected
+Severity: MEDIUM
+Description: A shell was executed with the -c option to run a command string.
+Event timestamp: 2026-12-05T13:04:33.549115628Z
+Hostname: kali
+Process ID: 1969
+User ID: 1000
+Executable: /bin/sh
+Arguments: -c -- "xrandr -s 0"
+Parent process: /usr/bin/xautoresize
+MITRE ATT&CK: T1059.004 - Unix Shell
+Detection time: 2026-12-05T13:07:22.616235+00:00
+
+Investigation recommendations:
+  - Review the executed shell command.
+  - Inspect the parent process and command context.
+  - Determine whether the execution was expected.
+
+ALERT #22
+-----------------------------------------------------------------
+Alert ID: SOC-002
+Title: Shell command execution detected
+Severity: MEDIUM
+Description: A shell was executed with the -c option to run a command string.
+Event timestamp: 2026-12-05T13:04:40.810771762Z
+Hostname: kali
+Process ID: 2031
+User ID: 1000
+Executable: /bin/sh
+Arguments: -c -- "xrandr -s 0"
+Parent process: /usr/bin/xautoresize
+MITRE ATT&CK: T1059.004 - Unix Shell
+Detection time: 2026-12-05T13:07:22.618191+00:00
+
+Investigation recommendations:
+  - Review the executed shell command.
+  - Inspect the parent process and command context.
+  - Determine whether the execution was expected.
+
+ALERT #23
+-----------------------------------------------------------------
+Alert ID: SOC-002
+Title: Shell command execution detected
+Severity: MEDIUM
+Description: A shell was executed with the -c option to run a command string.
+Event timestamp: 2026-12-05T13:04:41.350395026Z
+Hostname: kali
+Process ID: 2046
+User ID: 1000
+Executable: /bin/sh
+Arguments: -c -- "xrandr -s 0"
+Parent process: /usr/bin/xautoresize
+MITRE ATT&CK: T1059.004 - Unix Shell
+Detection time: 2026-12-05T13:07:22.618280+00:00
+
+Investigation recommendations:
+  - Review the executed shell command.
+  - Inspect the parent process and command context.
+  - Determine whether the execution was expected.
+
+ALERT #24
+-----------------------------------------------------------------
+Alert ID: SOC-002
+Title: Shell command execution detected
+Severity: MEDIUM
+Description: A shell was executed with the -c option to run a command string.
+Event timestamp: 2026-12-05T13:04:42.121358720Z
+Hostname: kali
+Process ID: 2063
+User ID: 1000
+Executable: /bin/sh
+Arguments: -c -- "xrandr -s 0"
+Parent process: /usr/bin/xautoresize
+MITRE ATT&CK: T1059.004 - Unix Shell
+Detection time: 2026-12-05T13:07:22.618617+00:00
+
+Investigation recommendations:
+  - Review the executed shell command.
+  - Inspect the parent process and command context.
+  - Determine whether the execution was expected.
+
+ALERT #25
+-----------------------------------------------------------------
+Alert ID: SOC-002
+Title: Shell command execution detected
+Severity: MEDIUM
+Description: A shell was executed with the -c option to run a command string.
+Event timestamp: 2026-12-05T13:04:42.758685996Z
+Hostname: kali
+Process ID: 2072
+User ID: 1000
+Executable: /bin/sh
+Arguments: -c -- "xrandr -s 0"
+Parent process: /usr/bin/xautoresize
+MITRE ATT&CK: T1059.004 - Unix Shell
+Detection time: 2026-12-05T13:07:22.618879+00:00
+
+Investigation recommendations:
+  - Review the executed shell command.
+  - Inspect the parent process and command context.
+  - Determine whether the execution was expected.
+
+ALERT #26
+-----------------------------------------------------------------
+Alert ID: SOC-002
+Title: Shell command execution detected
+Severity: MEDIUM
+Description: A shell was executed with the -c option to run a command string.
+Event timestamp: 2026-12-05T13:04:43.500381611Z
+Hostname: kali
+Process ID: 2080
+User ID: 1000
+Executable: /bin/sh
+Arguments: -c -- "xrandr -s 0"
+Parent process: /usr/bin/xautoresize
+MITRE ATT&CK: T1059.004 - Unix Shell
+Detection time: 2026-12-05T13:07:22.619113+00:00
+
+Investigation recommendations:
+  - Review the executed shell command.
+  - Inspect the parent process and command context.
+  - Determine whether the execution was expected.
+
+ALERT #27
+-----------------------------------------------------------------
+Alert ID: SOC-001
+Title: Dangerous File Permission Change
+Severity: HIGH
+Description: A chmod command appears to grant broad write permissions.
+Event timestamp: 2026-12-05T13:22:58.756909840Z
+Hostname: kali
+Process ID: 11390
+User ID: 1000
+Executable: /usr/bin/chmod
+Arguments: 777 /tmp/ebpf-soc-test
+Parent process: /usr/bin/zsh
+MITRE ATT&CK: T1222.002 - Linux and Mac File and Directory Permissions Modification
+Detection time: 2026-12-05T13:23:02.874413+00:00
+
+Investigation recommendations:
+  - Verify whether the permission change was authorized.
+  - Inspect the affected file permissions.
+  - Restore secure permissions if unauthorized.
+
+ALERT #28
+-----------------------------------------------------------------
+Alert ID: SOC-002
+Title: Shell command execution detected
+Severity: MEDIUM
+Description: A shell was executed with the -c option to run a command string.
+Event timestamp: 2026-12-05T13:17:01.499812003Z
+Hostname: kali
+Process ID: 8378
+User ID: Not available
+Executable: /bin/sh
+Arguments: -c "cd / && run-parts --report /etc/cron.hourly"
+Parent process: /usr/sbin/cron
+MITRE ATT&CK: T1059.004 - Unix Shell
+Detection time: 2026-12-05T13:57:45.752649+00:00
+
+Investigation recommendations:
+  - Review the executed shell command.
+  - Inspect the parent process and command context.
+  - Determine whether the execution was expected.
+
+=================================================================
+             END OF INVESTIGATION REPORT
+=================================================================

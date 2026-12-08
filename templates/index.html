@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>eBPF SOC Dashboard</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<div class="sidebar">
+    <h2>eBPF SOC</h2>
+    <p class="side-label">SECURITY OPERATIONS</p>
+    <a class="active" href="/">Dashboard</a>
+    <a href="/report" target="_blank">Investigation Report</a>
+    <div class="sidebar-footer">Tetragon Monitoring</div>
+</div>
+
+<main class="main-content">
+
+    <header class="topbar">
+        <div>
+            <h1>Security Operations Dashboard</h1>
+            <p>eBPF-based Threat Detection and Investigation</p>
+        </div>
+        <div>
+            <div class="status"><span></span> Dashboard Online</div>
+            <small id="lastUpdated">Connecting to live alerts...</small>
+        </div>
+    </header>
+
+    <!-- STATISTICS -->
+    <section class="stats-grid">
+        <div class="stat-card">
+            <p>Total Alerts</p>
+            <h2 id="totalAlerts">{{ total }}</h2>
+        </div>
+
+        <div class="stat-card high-card">
+            <p>High Severity</p>
+            <h2 id="highAlerts">{{ high }}</h2>
+        </div>
+
+        <div class="stat-card medium-card">
+            <p>Medium Severity</p>
+            <h2 id="mediumAlerts">{{ medium }}</h2>
+        </div>
+
+        <div class="stat-card">
+            <p>Detection Rules</p>
+            <h2 id="ruleCount">{{ rules|length }}</h2>
+        </div>
+    </section>
+
+    <!-- CHARTS -->
+    <section class="charts-grid">
+
+        <div class="panel chart-panel">
+            <h2>Severity Distribution</h2>
+            <p>Alert breakdown by severity level</p>
+            <div id="severityChart" class="severity-chart">
+                Loading severity data...
+            </div>
+        </div>
+
+        <div class="panel chart-panel">
+            <h2>Alert Activity Trend</h2>
+            <p>Daily HIGH, MEDIUM and LOW alerts (last 7 days)</p>
+            <div id="trendChart" class="trend-chart">
+                Loading activity data...
+            </div>
+        </div>
+
+    </section>
+
+    <!-- DETECTION RULE DISTRIBUTION -->
+    <section class="panel">
+        <h2>Detection Rule Distribution</h2>
+        <div id="ruleDistribution">
+            {% for rule, count in rules.items() %}
+            <div class="rule-row">
+                <span>{{ rule }}</span>
+                <div class="progress">
+                    <div class="progress-fill"
+                         style="width: {{ (count / total * 100) if total else 0 }}%">
+                    </div>
+                </div>
+                <strong>{{ count }}</strong>
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+
+    <!-- SECURITY ALERTS -->
+    <section class="panel">
+        <div class="section-heading">
+            <div>
+                <h2>Security Alerts</h2>
+                <p>Select an alert to investigate its details.</p>
+            </div>
+
+            <div class="filters">
+                <button class="filter-btn active" data-filter="ALL">All</button>
+                <button class="filter-btn" data-filter="HIGH">High</button>
+                <button class="filter-btn" data-filter="MEDIUM">Medium</button>
+            </div>
+        </div>
+
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Alert ID</th>
+                        <th>Title</th>
+                        <th>Severity</th>
+                        <th>Process</th>
+                        <th>PID</th>
+                        <th>Timestamp</th>
+                    </tr>
+                </thead>
+
+                <tbody id="alertTable">
+                    {% for alert in alerts %}
+                    <tr class="alert-row"
+                        data-severity="{{ alert.severity }}"
+                        data-index="{{ alert.record_index }}"
+                        tabindex="0">
+
+                        <td>{{ alert.alert_id }}</td>
+                        <td>{{ alert.alert_title }}</td>
+
+                        <td>
+                            <span class="severity {{ alert.severity|lower }}">
+                                {{ alert.severity }}
+                            </span>
+                        </td>
+
+                        <td>{{ alert.binary or 'Unknown' }}</td>
+                        <td>{{ alert.pid or 'N/A' }}</td>
+                        <td>{{ alert.timestamp or 'N/A' }}</td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="6">No alerts available.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <p id="emptyMessage" class="empty-message" hidden>
+            No alerts match this severity filter.
+        </p>
+    </section>
+
+    <!-- INVESTIGATION PANEL -->
+    <section class="panel investigation-panel"
+             id="investigationPanel" hidden>
+
+        <div class="section-heading">
+            <div>
+                <h2>Alert Investigation</h2>
+                <p>Detailed security event analysis</p>
+            </div>
+
+            <button id="closeDetails" class="close-btn">Close</button>
+        </div>
+
+        <div id="investigationContent">
+            Select an alert to view details.
+        </div>
+    </section>
+
+    <footer>eBPF SOC Project | Tetragon Event Analysis</footer>
+
+</main>
+
+<script>
+const table = document.getElementById("alertTable");
+const filterButtons = document.querySelectorAll(".filter-btn");
+const panel = document.getElementById("investigationPanel");
+const content = document.getElementById("investigationContent");
+const emptyMessage = document.getElementById("emptyMessage");
+const lastUpdated = document.getElementById("lastUpdated");
+
+let activeFilter = "ALL";
+let previousSnapshot = null;
+
+
+/* LIVE IST CLOCK - UPDATE EVERY SECOND */
+const istFormatter = new Intl.DateTimeFormat("en-IN", {
+    timeZone: "Asia/Kolkata",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: true
+});
+
+function updateISTClock() {
+    lastUpdated.textContent =
+        "Live updates enabled | IST: " +
+        istFormatter.format(new Date());
+}
+
+updateISTClock();
+setInterval(updateISTClock, 1000);
+
+
+/* APPLY SEVERITY FILTER */
+function applyFilter() {
+    const rows = table.querySelectorAll(".alert-row");
+    let visible = 0;
+
+    rows.forEach(row => {
+        const matches =
+            activeFilter === "ALL" ||
+            row.dataset.severity === activeFilter;
+
+        row.hidden = !matches;
+
+        if (matches) visible++;
+    });
+
+    emptyMessage.hidden = visible !== 0;
+}
+
+
+/* FILTER BUTTON EVENTS */
+filterButtons.forEach(button => {
+    button.addEventListener("click", () => {
+        activeFilter = button.dataset.filter;
+
+        filterButtons.forEach(btn => {
+            btn.classList.remove("active");
+        });
+
+        button.classList.add("active");
+        applyFilter();
+    });
+});
+
+
+/* INVESTIGATION DETAILS */
+async function showInvestigation(index) {
+    panel.hidden = false;
+    content.textContent = "Loading alert details...";
+
+    panel.scrollIntoView({
+        behavior: "smooth",
+        block: "start"
+    });
+
+    try {
+        const response = await fetch(`/api/alerts/${index}`, {
+            cache: "no-store"
+        });
+
+        if (!response.ok) {
+            throw new Error("Alert details could not be loaded.");
+        }
+
+        const alert = await response.json();
+
+        const fields = [
+            ["Alert ID", alert.alert_id],
+            ["Title", alert.alert_title],
+            ["Severity", alert.severity],
+            ["Description", alert.description],
+            ["Process Binary", alert.binary],
+            ["Command Arguments", alert.arguments],
+            ["PID", alert.pid],
+            ["Parent PID", alert.parent_pid],
+            ["Parent Process", alert.parent_binary],
+            ["User ID", alert.uid],
+            ["Hostname", alert.hostname || alert.node_name],
+            ["Timestamp", alert.timestamp],
+            ["MITRE ATT&CK", alert.mitre_attack]
+        ];
+
+        content.replaceChildren();
+
+        const grid = document.createElement("div");
+        grid.className = "details-grid";
+
+        fields.forEach(([label, value]) => {
+            const card = document.createElement("div");
+            card.className = "detail-item";
+
+            const heading = document.createElement("strong");
+            heading.textContent = label;
+
+            const text = document.createElement("p");
+            text.textContent =
+                value === null || value === undefined || value === ""
+                    ? "Not available"
+                    : String(value);
+
+            card.append(heading, text);
+            grid.appendChild(card);
+        });
+
+        content.appendChild(grid);
+
+        const guidanceHeading = document.createElement("h3");
+        guidanceHeading.textContent = "Investigation Recommendations";
+        content.appendChild(guidanceHeading);
+
+        const list = document.createElement("ol");
+
+        (alert.investigation_steps || []).forEach(step => {
+            const item = document.createElement("li");
+            item.textContent = step;
+            list.appendChild(item);
+        });
+
+        content.appendChild(list);
+
+    } catch (error) {
+        content.textContent = error.message;
+    }
+}
+
+
+/* ALERT ROW CLICK */
+table.addEventListener("click", event => {
+    const row = event.target.closest(".alert-row");
+
+    if (row) {
+        showInvestigation(row.dataset.index);
+    }
+});
+
+
+/* KEYBOARD SUPPORT */
+table.addEventListener("keydown", event => {
+    const row = event.target.closest(".alert-row");
+
+    if (row && event.key === "Enter") {
+        showInvestigation(row.dataset.index);
+    }
+});
+
+
+/* CLOSE INVESTIGATION */
+document.getElementById("closeDetails")
+    .addEventListener("click", () => {
+        panel.hidden = true;
+    });
+
+
+/* SEVERITY DISTRIBUTION CHART */
+function updateSeverityChart(alerts) {
+    const chart = document.getElementById("severityChart");
+    chart.replaceChildren();
+
+    const levels = [
+        { name: "HIGH", color: "high", count: 0 },
+        { name: "MEDIUM", color: "medium", count: 0 },
+        { name: "LOW", color: "low", count: 0 }
+    ];
+
+    alerts.forEach(alert => {
+        const severity = String(alert.severity || "").toUpperCase();
+        const level = levels.find(item => item.name === severity);
+
+        if (level) level.count++;
+    });
+
+    const maxCount = Math.max(1, ...levels.map(item => item.count));
+
+    levels.forEach(level => {
+        const row = document.createElement("div");
+        row.className = "severity-chart-row";
+
+        const label = document.createElement("div");
+        label.className = "chart-label";
+        label.textContent = level.name;
+
+        const track = document.createElement("div");
+        track.className = "chart-track";
+
+        const bar = document.createElement("div");
+        bar.className = "chart-bar " + level.color;
+        bar.style.width = (level.count / maxCount * 100) + "%";
+
+        const count = document.createElement("strong");
+        count.textContent = level.count;
+
+        track.appendChild(bar);
+        row.append(label, track, count);
+        chart.appendChild(row);
+    });
+}
+
+
+/* ALERT ACTIVITY TREND CHART */
+function updateTrendChart(alerts) {
+    const chart = document.getElementById("trendChart");
+    chart.replaceChildren();
+
+    const levels = [
+        { name: "HIGH", color: "high" },
+        { name: "MEDIUM", color: "medium" },
+        { name: "LOW", color: "low" }
+    ];
+
+    const dailyCounts = {};
+
+    alerts.forEach(alert => {
+        if (!alert.timestamp) return;
+
+        const date = new Date(alert.timestamp);
+
+        if (Number.isNaN(date.getTime())) return;
+
+        const key = date.toISOString().slice(0, 10);
+
+        if (!dailyCounts[key]) {
+            dailyCounts[key] = {
+                HIGH: 0,
+                MEDIUM: 0,
+                LOW: 0
+            };
+        }
+
+        const severity = String(alert.severity || "").toUpperCase();
+
+        if (Object.prototype.hasOwnProperty.call(
+            dailyCounts[key], severity
+        )) {
+            dailyCounts[key][severity]++;
+        }
+    });
+
+    const dates = Object.keys(dailyCounts).sort().slice(-7);
+
+    if (dates.length === 0) {
+        chart.textContent = "No valid timestamp data available.";
+        return;
+    }
+
+    const maxCount = Math.max(
+        1,
+        ...dates.flatMap(date =>
+            levels.map(level => dailyCounts[date][level.name])
+        )
+    );
+
+    /* LEGEND */
+    const legend = document.createElement("div");
+    legend.className = "trend-legend";
+
+    levels.forEach(level => {
+        const item = document.createElement("div");
+        item.className = "trend-legend-item";
+
+        const swatch = document.createElement("span");
+        swatch.className = "trend-legend-swatch " + level.color;
+
+        const label = document.createElement("span");
+        label.textContent = level.name;
+
+        item.append(swatch, label);
+        legend.appendChild(item);
+    });
+
+    chart.appendChild(legend);
+
+    /* DAILY GROUPED BARS */
+    const bars = document.createElement("div");
+    bars.className = "trend-bars";
+
+    dates.forEach(date => {
+        const counts = dailyCounts[date];
+
+        const total =
+            counts.HIGH + counts.MEDIUM + counts.LOW;
+
+        const item = document.createElement("div");
+        item.className = "trend-item";
+
+        const totalLabel = document.createElement("strong");
+        totalLabel.className = "trend-total";
+        totalLabel.textContent = total;
+        totalLabel.title = "Total alerts: " + total;
+
+        const columns = document.createElement("div");
+        columns.className = "trend-columns";
+
+        levels.forEach(level => {
+            const count = counts[level.name];
+
+            const bar = document.createElement("div");
+            bar.className = "trend-column " + level.color;
+
+            const height = count === 0
+                ? 0
+                : Math.max(4, (count / maxCount) * 100);
+
+            bar.style.height = height + "%";
+            bar.title = level.name + ": " + count;
+
+            columns.appendChild(bar);
+        });
+
+        const dateLabel = document.createElement("span");
+        dateLabel.textContent = date.slice(5);
+
+        item.append(totalLabel, columns, dateLabel);
+        bars.appendChild(item);
+    });
+
+    chart.appendChild(bars);
+}
+
+
+/* UPDATE STATISTICS AND RULE DISTRIBUTION */
+function updateStatistics(alerts) {
+    const total = alerts.length;
+
+    const high = alerts.filter(
+        alert => String(alert.severity || "").toUpperCase() === "HIGH"
+    ).length;
+
+    const medium = alerts.filter(
+        alert => String(alert.severity || "").toUpperCase() === "MEDIUM"
+    ).length;
+
+    const ruleCounts = {};
+
+    alerts.forEach(alert => {
+        const rule = alert.alert_id || "UNKNOWN";
+        ruleCounts[rule] = (ruleCounts[rule] || 0) + 1;
+    });
+
+    document.getElementById("totalAlerts").textContent = total;
+    document.getElementById("highAlerts").textContent = high;
+    document.getElementById("mediumAlerts").textContent = medium;
+
+    document.getElementById("ruleCount").textContent =
+        Object.keys(ruleCounts).length;
+
+    const distribution =
+        document.getElementById("ruleDistribution");
+
+    distribution.replaceChildren();
+
+    Object.keys(ruleCounts).sort().forEach(rule => {
+        const count = ruleCounts[rule];
+        const percentage = total ? (count / total) * 100 : 0;
+
+        const row = document.createElement("div");
+        row.className = "rule-row";
+
+        const name = document.createElement("span");
+        name.textContent = rule;
+
+        const progress = document.createElement("div");
+        progress.className = "progress";
+
+        const fill = document.createElement("div");
+        fill.className = "progress-fill";
+        fill.style.width = percentage + "%";
+
+        progress.appendChild(fill);
+
+        const number = document.createElement("strong");
+        number.textContent = count;
+
+        row.append(name, progress, number);
+        distribution.appendChild(row);
+    });
+}
+
+
+/* RENDER ALERT TABLE */
+function renderAlerts(alerts) {
+    table.replaceChildren();
+
+    if (!alerts.length) {
+        const row = document.createElement("tr");
+        const cell = document.createElement("td");
+
+        cell.colSpan = 6;
+        cell.textContent = "No alerts available.";
+
+        row.appendChild(cell);
+        table.appendChild(row);
+
+        emptyMessage.hidden = true;
+        return;
+    }
+
+    alerts.forEach(alert => {
+        const row = document.createElement("tr");
+
+        row.className = "alert-row";
+        row.dataset.severity = alert.severity || "";
+        row.dataset.index = alert.record_index;
+        row.tabIndex = 0;
+
+        const values = [
+            alert.alert_id || "N/A",
+            alert.alert_title || "N/A"
+        ];
+
+        values.forEach(value => {
+            const cell = document.createElement("td");
+            cell.textContent = value;
+            row.appendChild(cell);
+        });
+
+        const severityCell = document.createElement("td");
+        const severityBadge = document.createElement("span");
+
+        severityBadge.className =
+            "severity " + String(alert.severity || "").toLowerCase();
+
+        severityBadge.textContent = alert.severity || "UNKNOWN";
+
+        severityCell.appendChild(severityBadge);
+        row.appendChild(severityCell);
+
+        const binaryCell = document.createElement("td");
+        binaryCell.textContent = alert.binary || "Unknown";
+        row.appendChild(binaryCell);
+
+        const pidCell = document.createElement("td");
+        pidCell.textContent = alert.pid || "N/A";
+        row.appendChild(pidCell);
+
+        const timeCell = document.createElement("td");
+        timeCell.textContent = alert.timestamp || "N/A";
+        row.appendChild(timeCell);
+
+        table.appendChild(row);
+    });
+
+    applyFilter();
+}
+
+
+/* REFRESH DASHBOARD FROM FLASK API */
+async function refreshDashboard() {
+    try {
+        const response = await fetch("/api/alerts", {
+            cache: "no-store"
+        });
+
+        if (!response.ok) {
+            throw new Error("API returned HTTP " + response.status);
+        }
+
+        const alerts = await response.json();
+
+        if (!Array.isArray(alerts)) {
+            throw new Error("Unexpected alert API response.");
+        }
+
+        const snapshot = JSON.stringify(alerts);
+
+        if (snapshot !== previousSnapshot) {
+            renderAlerts(alerts);
+            updateStatistics(alerts);
+            updateSeverityChart(alerts);
+            updateTrendChart(alerts);
+
+            previousSnapshot = snapshot;
+        }
+
+    } catch (error) {
+        console.error("Dashboard refresh failed:", error);
+        lastUpdated.textContent =
+            "Live update error | IST: " + istFormatter.format(new Date());
+    }
+}
+
+
+/* INITIAL REFRESH AND AUTOMATIC ALERT POLLING */
+refreshDashboard();
+setInterval(refreshDashboard, 5000);
+
+</script>
+
+</body>
+</html>

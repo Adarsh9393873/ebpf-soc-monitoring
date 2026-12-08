@@ -1,0 +1,249 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>eBPF SOC Dashboard</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<div class="sidebar">
+    <h2>eBPF SOC</h2>
+    <p class="side-label">SECURITY OPERATIONS</p>
+    <a class="active" href="/">Dashboard</a>
+    <a href="/report" target="_blank">Investigation Report</a>
+    <div class="sidebar-footer">Tetragon Monitoring</div>
+</div>
+
+<main class="main-content">
+
+    <header class="topbar">
+        <div>
+            <h1>Security Operations Dashboard</h1>
+            <p>eBPF-based Threat Detection and Investigation</p>
+        </div>
+        <div class="status"><span></span> Dashboard Online</div>
+    </header>
+
+    <section class="stats-grid">
+        <div class="stat-card">
+            <p>Total Alerts</p>
+            <h2>{{ total }}</h2>
+        </div>
+        <div class="stat-card high-card">
+            <p>High Severity</p>
+            <h2>{{ high }}</h2>
+        </div>
+        <div class="stat-card medium-card">
+            <p>Medium Severity</p>
+            <h2>{{ medium }}</h2>
+        </div>
+        <div class="stat-card">
+            <p>Detection Rules</p>
+            <h2>{{ rules|length }}</h2>
+        </div>
+    </section>
+
+    <section class="panel">
+        <h2>Detection Rule Distribution</h2>
+        {% for rule, count in rules.items() %}
+        <div class="rule-row">
+            <span>{{ rule }}</span>
+            <div class="progress">
+                <div class="progress-fill"
+                     style="width: {{ (count / total * 100) if total else 0 }}%">
+                </div>
+            </div>
+            <strong>{{ count }}</strong>
+        </div>
+        {% endfor %}
+    </section>
+
+    <section class="panel">
+        <div class="section-heading">
+            <div>
+                <h2>Security Alerts</h2>
+                <p>Select an alert to investigate its details.</p>
+            </div>
+            <div class="filters">
+                <button class="filter-btn active" data-filter="ALL">All</button>
+                <button class="filter-btn" data-filter="HIGH">High</button>
+                <button class="filter-btn" data-filter="MEDIUM">Medium</button>
+            </div>
+        </div>
+
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Alert ID</th>
+                        <th>Title</th>
+                        <th>Severity</th>
+                        <th>Process</th>
+                        <th>PID</th>
+                        <th>Timestamp</th>
+                    </tr>
+                </thead>
+                <tbody id="alertTable">
+                    {% for alert in alerts %}
+                    <tr class="alert-row"
+                        data-severity="{{ alert.severity }}"
+                        data-index="{{ alert.record_index }}"
+                        tabindex="0">
+                        <td>{{ alert.alert_id }}</td>
+                        <td>{{ alert.alert_title }}</td>
+                        <td>
+                            <span class="severity {{ alert.severity|lower }}">
+                                {{ alert.severity }}
+                            </span>
+                        </td>
+                        <td>{{ alert.binary or 'Unknown' }}</td>
+                        <td>{{ alert.pid or 'N/A' }}</td>
+                        <td>{{ alert.timestamp or 'N/A' }}</td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="6">No alerts available.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <p id="emptyMessage" class="empty-message" hidden>
+            No alerts match this severity filter.
+        </p>
+    </section>
+
+    <section class="panel investigation-panel" id="investigationPanel" hidden>
+        <div class="section-heading">
+            <div>
+                <h2>Alert Investigation</h2>
+                <p>Detailed security event analysis</p>
+            </div>
+            <button id="closeDetails" class="close-btn">Close</button>
+        </div>
+
+        <div id="investigationContent">
+            Select an alert to view details.
+        </div>
+    </section>
+
+    <footer>eBPF SOC Project | Tetragon Event Analysis</footer>
+</main>
+
+<script>
+const rows = document.querySelectorAll(".alert-row");
+const filterButtons = document.querySelectorAll(".filter-btn");
+const panel = document.getElementById("investigationPanel");
+const content = document.getElementById("investigationContent");
+const emptyMessage = document.getElementById("emptyMessage");
+
+filterButtons.forEach(button => {
+    button.addEventListener("click", () => {
+        const filter = button.dataset.filter;
+        let visible = 0;
+
+        filterButtons.forEach(btn => btn.classList.remove("active"));
+        button.classList.add("active");
+
+        rows.forEach(row => {
+            const matches = filter === "ALL" ||
+                row.dataset.severity === filter;
+            row.hidden = !matches;
+            if (matches) visible++;
+        });
+
+        emptyMessage.hidden = visible !== 0;
+    });
+});
+
+async function showInvestigation(index) {
+    panel.hidden = false;
+    content.textContent = "Loading alert details...";
+    panel.scrollIntoView({ behavior: "smooth", block: "start" });
+
+    try {
+        const response = await fetch(`/api/alerts/${index}`);
+
+        if (!response.ok) {
+            throw new Error("Alert details could not be loaded.");
+        }
+
+        const alert = await response.json();
+
+        const fields = [
+            ["Alert ID", alert.alert_id],
+            ["Title", alert.alert_title],
+            ["Severity", alert.severity],
+            ["Description", alert.description],
+            ["Process Binary", alert.binary],
+            ["Command Arguments", alert.arguments],
+            ["PID", alert.pid],
+            ["Parent PID", alert.parent_pid],
+            ["Parent Process", alert.parent_binary],
+            ["User ID", alert.uid],
+            ["Hostname", alert.hostname || alert.node_name],
+            ["Timestamp", alert.timestamp],
+            ["MITRE ATT&CK", alert.mitre_attack]
+        ];
+
+        content.replaceChildren();
+
+        const grid = document.createElement("div");
+        grid.className = "details-grid";
+
+        fields.forEach(([label, value]) => {
+            const card = document.createElement("div");
+            card.className = "detail-item";
+
+            const heading = document.createElement("strong");
+            heading.textContent = label;
+
+            const text = document.createElement("p");
+            text.textContent = value === null || value === undefined ||
+                value === "" ? "Not available" : String(value);
+
+            card.append(heading, text);
+            grid.appendChild(card);
+        });
+
+        content.appendChild(grid);
+
+        const guidanceHeading = document.createElement("h3");
+        guidanceHeading.textContent = "Investigation Recommendations";
+        content.appendChild(guidanceHeading);
+
+        const list = document.createElement("ol");
+
+        (alert.investigation_steps || []).forEach(step => {
+            const item = document.createElement("li");
+            item.textContent = step;
+            list.appendChild(item);
+        });
+
+        content.appendChild(list);
+
+    } catch (error) {
+        content.textContent = error.message;
+    }
+}
+
+rows.forEach(row => {
+    row.addEventListener("click", () => {
+        showInvestigation(row.dataset.index);
+    });
+
+    row.addEventListener("keydown", event => {
+        if (event.key === "Enter") {
+            showInvestigation(row.dataset.index);
+        }
+    });
+});
+
+document.getElementById("closeDetails").addEventListener("click", () => {
+    panel.hidden = true;
+});
+</script>
+
+</body>
+</html>
